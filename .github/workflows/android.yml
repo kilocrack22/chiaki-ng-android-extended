@@ -13,24 +13,20 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Descargar el repositorio y todos sus submódulos
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      # 2. Configurar Java
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # 3. Configurar Android SDK
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      # 4. Instalar SDK, NDK y CMake
       - name: Install Android dependencies
         run: |
           sdkmanager --install \
@@ -39,26 +35,46 @@ jobs:
             "ndk;26.1.10909125" \
             "cmake;3.22.1"
 
-      # 5. Instalar Protobuf Compiler
       - name: Install Protobuf Compiler
         run: |
           sudo apt-get update
           sudo apt-get install -y protobuf-compiler
+          which protoc
           protoc --version
 
-      # 6. Verificar submódulos
       - name: Verify Git submodules
         run: |
           git submodule status --recursive
 
-      # 7. Compilar APK de Android
+      - name: Fix Oboe assert includes
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = [
+              Path("android/app/src/main/cpp/oboe/src/flowgraph/resampler/PolyphaseResamplerMono.cpp"),
+              Path("android/app/src/main/cpp/oboe/src/flowgraph/resampler/PolyphaseResamplerStereo.cpp"),
+          ]
+
+          for file in files:
+              if not file.exists():
+                  raise FileNotFoundError(f"File not found: {file}")
+
+              content = file.read_text()
+
+              if "#include <cassert>" not in content:
+                  file.write_text("#include <cassert>\n" + content)
+
+              print(f"Verified: {file}")
+
+          PY
+
       - name: Build debug APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
 
-      # 8. Publicar APK como artefacto
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
