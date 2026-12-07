@@ -50,23 +50,27 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
 
-          files = [
-              Path("android/app/src/main/cpp/oboe/src/flowgraph/resampler/PolyphaseResamplerMono.cpp"),
-              Path("android/app/src/main/cpp/oboe/src/flowgraph/resampler/PolyphaseResamplerStereo.cpp"),
-          ]
+          folder = Path(
+              "android/app/src/main/cpp/oboe/src/flowgraph/resampler"
+          )
 
-          for file in files:
-              if not file.exists():
-                  raise FileNotFoundError(f"File not found: {file}")
+          if not folder.exists():
+              raise FileNotFoundError(f"Directory not found: {folder}")
 
+          fixed = 0
+
+          for file in folder.rglob("*.cpp"):
               content = file.read_text()
 
-              if "#include <cassert>" not in content:
-                  file.write_text("#include <cassert>\n" + content)
+              if re.search(r"\bassert\s*\(", content):
+                  if "#include <cassert>" not in content and "#include <assert.h>" not in content:
+                      file.write_text("#include <cassert>\n" + content)
+                      print(f"Fixed: {file}")
+                      fixed += 1
 
-              print(f"Verified: {file}")
-
+          print(f"Total files fixed: {fixed}")
           PY
 
       - name: Build debug APK
